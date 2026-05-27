@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+if grep -qiE 'co-authored-by:.*claude' "$1"; then
+  echo "ERROR: commit message contains a Claude co-author trailer." >&2
+  echo "Remove the line and commit again." >&2
+  exit 1
+fi
