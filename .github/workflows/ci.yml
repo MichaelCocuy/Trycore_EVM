@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  backend:
+    name: Backend (lint + tests)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: evm
+          POSTGRES_USER: evm
+          POSTGRES_PASSWORD: evm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U evm -d evm"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+
+    defaults:
+      run:
+        working-directory: api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Format check (black)
+        run: black --check .
+
+      - name: Type check (mypy)
+        run: mypy app/
+        continue-on-error: true
+
+      - name: Run tests with coverage
+        env:
+          DATABASE_URL: postgresql+psycopg://evm:evm@localhost:5432/evm
+        run: pytest --cov=app --cov-report=xml --cov-report=term-missing
+
+      - name: Verify coverage thresholds
+        run: |
+          pytest --cov=app/domain --cov-fail-under=95 tests/unit/domain
+          pytest --cov=app/services --cov-fail-under=85 tests/unit/services
+
+      - name: Upload coverage XML
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: api/coverage.xml
+
+  frontend:
+    name: Frontend (lint + tests + build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (eslint)
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Type check (tsc)
+        run: npx tsc --noEmit
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+  commit-hygiene:
+    name: Commit hygiene (no Claude co-author trailers)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reject Claude co-author trailers
+        run: |
+          # Check the commit range introduced by this PR
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          if git log "$base..$head" --format=%B | grep -iE 'co-authored-by:.*claude'; then
+            echo "ERROR: PR contains commits with Co-Authored-By: Claude trailers"
+            exit 1
+          fi
+          echo "OK: no Claude co-author trailers in PR commits"
