@@ -140,13 +140,64 @@ b96f6d6 Add docker compose base with postgres healthcheck
 
 ## Sesión día 2 — 2026-05-28
 
-> *(Por llenar)*
+> Día de la capa backend non-API: modelo de datos + migración inicial, dominio EVM puro (status + cálculo + consolidación), schemas Pydantic, repositorios con Protocol y services con transacciones. Cierra con SonarQube ejecutándose en el perfil `quality` del docker-compose.
 
 ### Prompts enviados
 
+> Día 2 ejecutado en modo subagent-driven-development, mismo patrón que día 1. Los prompts del usuario fueron de coordinación ("aprobado", "siguiente", "1"). Los prompts detallados que despachan implementación van del controlador (la sesión principal de Claude Code) a subagentes implementadores. Para auditoría completa, los prompts del controlador→subagente quedan registrados en el transcript de Claude Code; aquí resumo los hitos.
+
+Hitos despachados durante el día (controlador → implementer + reviewers):
+
+- Dispatched **implementer** para Task 2.1 (modelos SQLAlchemy `Project` y `Activity` con tipos NUMERIC para dinero, `CheckConstraint`s para no-negatividad, FK con `ondelete=CASCADE`; primera migración Alembic `0001_initial_schema.py` aplicada contra el contenedor); reviewers; merge.
+- Dispatched **implementer** para **fix de plan** post-review de Task 2.1: eliminar `Generator` y `Session` sin usar en `core/database.py` (rama `feature/database-unused-imports`); merge.
+- Dispatched **implementer** para Task 2.2 (`domain/status.py` con enums `CostStatus`/`ScheduleStatus`, umbrales `ATTENTION_LOWER=0.90` y `ON_TARGET_UPPER=1.00`, mensajes en español; 12 tests parametrizados); reviewers; merge.
+- Dispatched **implementer** para Task 2.3 (`domain/evm.py` función `calculate()` con aritmética pura sobre `Decimal`; 8 tests cubriendo casos canónicos y bordes — AC=0, PV=0, EV=0 con AC>0, AC>BAC, actual=100%); reviewers; merge.
+- Dispatched **implementer** para **polish 2.3** post-review (3 Important items): añadir docstring de módulo, cambiar a `ROUND_HALF_UP` explícito para semántica financiera, quitar la constante `ONE` sin usar y eliminar la mutación global `getcontext().prec = 28` (rama `feature/evm-polish`); merge.
+- Dispatched **implementer** para Task 2.4 (función `consolidate()` con patrón Σ EV / Σ AC; 3 tests nuevos incluyendo regresión que prueba que NO se promedian ratios; 100% coverage sobre `evm.py`); reviewers; merge.
+- Dispatched **implementer** para **fix de plan** post-review de Task 2.4: hoist de imports mal ubicados en `test_evm.py` al tope del archivo, PEP 8 E402 (rama `feature/test-evm-import-cleanup`); merge.
+- Dispatched **implementer** para Task 2.5 (schemas Pydantic: `EvmSchema`, `ProjectCreate/Update/Summary/Detail`, `ActivityCreate/Update/Response`, todos con `Field` descriptions); reviewers; merge.
+- Dispatched **implementer** para Task 2.6 (repositorios con `Protocol`s + implementaciones SQLAlchemy; `get_with_activities()` usa `selectinload` para evitar N+1; los repos solo hacen `add`/`flush`, nunca `commit` ni `rollback`); reviewers; merge.
+- Dispatched **implementer** para Task 2.7 (services `ProjectService` y `ActivityService` con commit/rollback explícito; `InMemoryProjectRepository`, `InMemoryActivityRepository`, `FakeSession` en tests; 23 tests de servicios — coverage 97-98% en services, 100% en domain, 46 tests totales pasando); reviewers; merge.
+- Dispatched **implementer** para Task 2.8 (servicio SonarQube + sonar-scanner bajo perfil `quality` en docker-compose, `sonar-project.properties` en la raíz del repo; Quality Gate verde y CaYC compliant; coverage backend 87%); reviewers; merge.
+- Dispatched **implementer** para Task 2.9 (documentar el día 2 en este archivo) → este commit.
+
 ### Notas del día
 
+- Hoy completé toda la capa backend non-API: modelo de datos, dominio EVM puro, schemas, repositorios con Protocol, services con transacciones. La API REST queda para el día 3, pero la lógica de negocio ya está testeada y lista para ser conectada.
+- Coverage final: **domain 100%, services 97-98%, total backend 87%**. SonarQube Quality Gate **verde** y CaYC compliant. Tener el gate corriendo en local dentro del mismo compose (perfil `quality`) elimina la fricción de "lo subo a SonarCloud y veo qué dice" — el feedback es instantáneo.
+- El TDD de `domain/evm.py` valió oro: cuando el code review me sugirió cambiar `ROUND_HALF_EVEN` → `ROUND_HALF_UP`, los tests no se rompieron porque las expectativas estaban calculadas en valores donde `HALF_EVEN ≡ HALF_UP` para las precisiones que usamos. Pero la decisión queda **explícita y auditable en el código**, no implícita en el comportamiento por defecto del módulo `decimal`. Convención financiera estándar.
+- **Tres veces el code review encontró cosas reales en mi plan**: imports sin usar en `core/database.py` (Task 2.1), rounding implícito + mutación global de `decimal.getcontext()` en `evm.py` (Task 2.3), imports mal ubicados violando PEP 8 E402 en `test_evm.py` (Task 2.4). Eso es exactamente lo que el subagent-driven flow está diseñado para detectar — y se documenta como **gap del plan**, no como falla del implementer. Cada uno se resolvió en su propia rama `feature/*-polish` o `feature/*-cleanup` para no contaminar el merge original.
+- El service layer me obligó a una decisión menor pero significativa: SQLAlchemy `default=new_uuid` solo dispara en `flush()`, así que mis tests con `FakeSession` (que no hace flush) tenían `project.id = None` al momento de devolver el objeto. Lo resolví con un fallback `if project.id is None: project.id = new_uuid()` en el service mismo, antes del commit. Alternativa que consideré y descarté: mover el default a nivel de constructor Python en el modelo — más limpio pero exige cambios en `__init__` del modelo y tests adicionales. La decisión queda documentada como concern en el reporte del implementer para revisitar si causa fricción.
+- Decisión deliberada en repositorios: **`Protocol`s + implementaciones SQLAlchemy separadas**. Esto me permite tener `InMemoryProjectRepository` para tests de servicios sin tocar la DB, y deja la puerta abierta a swap de ORM si algún día hiciera falta. El costo es una capa más de indirección, pero el beneficio en velocidad de tests (los 46 tests corren en <1 segundo) lo compensa con creces.
+
 ### Commits del día
+
+```
+d3e7eca Add sonarqube service and project configuration
+b57cd45 Merge feature/sonarqube into develop
+bb66fe5 Add project and activity services with transaction handling
+e544e2c Merge feature/services-layer into develop
+17bbe43 Add repository protocols and sqlalchemy implementations
+4009de6 Merge feature/repositories into develop
+275b39e Add pydantic schemas for project activity and evm
+fa1bc6f Merge feature/api-schemas into develop
+913f9de Hoist consolidate imports to top of test file
+6f32bb5 Merge feature/test-evm-import-cleanup into develop
+149dd18 Add EVM domain consolidate with aggregate-then-divide rule
+21079c3 Merge feature/evm-consolidate into develop
+f036304 Polish EVM module with docstrings and explicit rounding
+f3d434e Merge feature/evm-polish into develop
+670b893 Add EVM domain calculate function with edge cases
+0adbf67 Merge feature/evm-domain into develop
+d161547 Add domain status enums with thresholds and spanish messages
+a1bb8a0 Merge feature/domain-status into develop
+48e1903 Remove unused imports from core database module
+6ed2da9 Merge feature/database-unused-imports into develop
+6ea8304 Add projects and activities models with initial migration
+00ad3bb Merge feature/data-model into develop
+```
+
+Total: **22 commits en 11 ramas feature** (data-model, database-unused-imports, domain-status, evm-domain, evm-polish, evm-consolidate, test-evm-import-cleanup, api-schemas, repositories, services-layer, sonarqube). Tres de esas ramas son **fix/polish posteriores a code review** — evidencia concreta de que el subagent flow está atrapando problemas reales antes del merge.
 
 ---
 
