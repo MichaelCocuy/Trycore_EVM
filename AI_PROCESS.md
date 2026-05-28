@@ -328,6 +328,56 @@ Más los 2 commits de Task 5.3 (este archivo + su merge a `develop`). Pendientes
 
 ---
 
+## Post-release — hotfixes y feedback en vivo (2026-05-27, post v1.0.1)
+
+Después de cerrar `v1.0.1`, abrí el dashboard en el browser y el frontend no podía hablar con el backend. Los siguientes prompts son el ciclo de feedback en vivo con la IA para resolverlo (y un recordatorio del usuario que captura una falla de proceso del agente).
+
+### Prompts enviados (textuales, en orden)
+
+#### Prompt 1 — CORS error reportado con captura del DevTools
+
+> Tenemos este tema de cors, realicemos en las variables de entorno del backend una configuracion que nos permita agregar los elementos que tienen acceso
+
+Adjuntada captura del DevTools mostrando:
+```
+Access to fetch at 'http://localhost:8000/api/v1/projects' from origin 'http://localhost:5173'
+has been blocked by CORS policy: Response to preflight request doesn't pass access control
+check: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+```
+
+**Diagnóstico inmediato:** el plan original asumió que la `CORSMiddleware` de FastAPI estaba configurada en `main.py` desde Task 1.2, pero el implementer del día 1 solo dejó el `/health` mínimo, y ningún task posterior añadió el middleware. El code reviewer de Task 1.2 también lo marcó como "deferred to Phase 4" y nunca volvió. **Plan gap real, atrapado por usar el sistema.**
+
+**Decisión arquitectónica del hotfix:** en vez de hardcodear `allow_origins=["http://localhost:5173"]`, lo hago configurable vía env var `CORS_ORIGINS` (lista separada por comas). Así el evaluador puede:
+1. Cambiar puertos del frontend sin tocar el código.
+2. Agregar dominios staging/producción si quiere extender la demo.
+3. Ver explícitamente qué orígenes están permitidos (no es una caja negra).
+
+**Implementación**:
+- `api/app/core/config.py` — añade `cors_origins: str = "http://localhost:5173"` con propiedad `cors_origin_list` que parsea CSV.
+- `api/app/main.py` — añade `CORSMiddleware` con `allow_origins=settings.cors_origin_list`, `allow_credentials=True`, `allow_methods=["*"]`, `allow_headers=["*"]`.
+- `.env.example` y `docker-compose.yml` — documentan y proveen default `http://localhost:5173,http://127.0.0.1:5173`.
+
+Verificado vía `curl -X OPTIONS ... -H "Origin: http://localhost:5173"`: preflight responde 200 con los headers correctos. 64/64 tests siguen pasando, coverage 98% intacto.
+
+**Commit:** `9d7142f Configure CORS via CORS_ORIGINS env var` → `cd81f18 Merge feature/cors-config into develop`.
+
+#### Prompt 2 — Recordatorio del usuario sobre disciplina del diario
+
+> recuerda estar registrando los prompts que te estry escribiendo
+
+**Reacción honesta:** falla de proceso del agente. La instrucción operativa desde el día 0 era pegar prompts el mismo día que se envían (ver `docs/10-estrategia-ai-process.md`). Al cerrar `v1.0.1` di por terminado el ciclo y no abrí `AI_PROCESS.md` cuando llegó el reporte de CORS. Si el usuario no me lo hubiera recordado, esta sección no existiría — y eso es exactamente el anti-patrón que el PDF castiga ("documento de proceso genérico escrito después del hecho").
+
+**Acción correctiva:** este task crea esta sección de hotfix con ambos prompts textuales y un nota explícita del fallo. De aquí en adelante, cualquier prompt post-release también queda registrado en tiempo real.
+
+**Commit:** este mismo (`feature/ai-process-cors-hotfix`).
+
+### Notas
+
+- El hotfix CORS es un ejemplo concreto del valor del subagent-driven flow + uso real del producto: el code reviewer de Task 1.2 marcó la falta de CORS como "deferred", el plan nunca lo retomó, y el usuario lo encontró abriendo el browser. Tres capas de defensa fallaron; la cuarta (probar el producto end-to-end) lo atrapó.
+- La elección de `CORS_ORIGINS` como CSV (en vez de lista nativa Pydantic) fue deliberada: simplifica la configuración en `docker-compose.yml` (un solo string) y evita la fricción de Pydantic parseando JSON arrays desde env vars.
+
+---
+
 ## Cómo aprendí EVM
 
 Arranqué la prueba **sin background previo en Earned Value Management**. Conocía la jerga superficial ("ganancia ganada", "valor planeado") pero no tenía un modelo mental operativo, ni habría podido decir qué distingue a CV de CPI sin googlear.
