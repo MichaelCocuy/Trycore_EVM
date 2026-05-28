@@ -1,5 +1,27 @@
+"""Pure Earned Value Management calculation.
+
+This module implements the EVM indicators (PV, EV, CV, SV, CPI, SPI, EAC, VAC)
+as a pure function over ``Decimal`` inputs. It is intentionally isolated from
+the rest of the project — see ``docs/adr/0003-evm-como-dominio-puro.md``.
+
+Rounding follows financial convention via ``ROUND_HALF_UP`` for every
+quantized output. Monetary values use two decimal places; ratios use ten.
+
+Null semantics for the four edge cases:
+
+* ``AC = 0``     → ``CPI = None`` (and therefore ``EAC = None``, ``VAC = None``).
+                  Status is ``CostStatus.NOT_STARTED``.
+* ``PV = 0``     → ``SPI = None``. Status is ``ScheduleStatus.NOT_PLANNED``.
+* ``EV = 0``     → ``CPI = 0`` when ``AC > 0`` (division is well-defined).
+                  Status is ``CostStatus.OVER_BUDGET`` and ``EAC = None``.
+* ``CPI = 0``    → ``EAC = None`` and ``VAC = None`` (cannot extrapolate).
+
+Inputs must be non-negative; validation is the caller's responsibility (the
+API surface validates via Pydantic at the boundary).
+"""
+
 from dataclasses import dataclass
-from decimal import Decimal, getcontext
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.domain.status import (
     CostStatus,
@@ -8,9 +30,9 @@ from app.domain.status import (
     classify_schedule,
 )
 
-getcontext().prec = 28
 ZERO = Decimal("0")
-ONE = Decimal("1")
+MONEY_QUANTUM = Decimal("0.01")
+RATIO_QUANTUM = Decimal("0.0000000001")
 
 
 @dataclass(frozen=True)
@@ -27,10 +49,14 @@ class EvmResult:
     schedule_status: ScheduleStatus
 
 
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+
 def _safe_divide(numerator: Decimal, denominator: Decimal) -> Decimal | None:
     if denominator == ZERO:
         return None
-    return (numerator / denominator).quantize(Decimal("0.0000000001"))
+    return (numerator / denominator).quantize(RATIO_QUANTUM, rounding=ROUND_HALF_UP)
 
 
 def calculate(
@@ -40,10 +66,22 @@ def calculate(
     actual_percent: Decimal,
     actual_cost: Decimal,
 ) -> EvmResult:
-    pv = (planned_percent * bac).quantize(Decimal("0.01"))
-    ev = (actual_percent * bac).quantize(Decimal("0.01"))
-    cv = (ev - actual_cost).quantize(Decimal("0.01"))
-    sv = (ev - pv).quantize(Decimal("0.01"))
+    """Compute the eight EVM indicators for a single activity.
+
+    Args:
+        bac: Budget at completion.
+        planned_percent: Fraction of work planned to be done as of the cut-off date.
+        actual_percent: Fraction of work actually done.
+        actual_cost: Cost incurred to date.
+
+    Returns:
+        An immutable ``EvmResult`` with PV, EV, CV, SV, CPI, SPI, EAC, VAC, and
+        the two interpretation enums.
+    """
+    pv = _money(planned_percent * bac)
+    ev = _money(actual_percent * bac)
+    cv = _money(ev - actual_cost)
+    sv = _money(ev - pv)
 
     cpi = _safe_divide(ev, actual_cost)
     spi = _safe_divide(ev, pv)
@@ -54,12 +92,18 @@ def calculate(
         eac = None
         vac = None
     else:
-        eac = (bac / cpi).quantize(Decimal("0.01"))
-        vac = (bac - eac).quantize(Decimal("0.01"))
+        eac = _money(bac / cpi)
+        vac = _money(bac - eac)
 
     return EvmResult(
-        pv=pv, ev=ev, cv=cv, sv=sv,
-        cpi=cpi, spi=spi, eac=eac, vac=vac,
+        pv=pv,
+        ev=ev,
+        cv=cv,
+        sv=sv,
+        cpi=cpi,
+        spi=spi,
+        eac=eac,
+        vac=vac,
         cost_status=classify_cost(cpi),
         schedule_status=classify_schedule(spi),
     )
