@@ -100,13 +100,41 @@
 
 ## Sesión día 1 — 2026-05-27
 
-> *(Por llenar al iniciar el día 1: setup repo + Docker base + Gitflow + skeleton backend y frontend)*
+> Día de bootstrapping: repo + Gitflow + Docker base + skeleton de backend (FastAPI) y frontend (React/Vite/Tailwind) + Alembic listo para migraciones. Cero lógica de negocio todavía — eso arranca el día 2.
 
 ### Prompts enviados (textuales, en orden)
 
+> Día 1 ejecutado en modo subagent-driven-development. Los prompts del usuario en esta jornada fueron de coordinación ("aprobado", "1", "si"). Los prompts detallados que despachan implementación van del controlador (la sesión principal de Claude Code) a subagentes implementadores. Para auditoría completa, los prompts del controlador→subagente quedan registrados en el transcript de Claude Code; aquí resumo los hitos.
+
+Hitos despachados durante el día (controlador → implementer + reviewers):
+
+- Dispatched **implementer** para Task 0.1 (git init + ramas main/develop + hook `commit-msg` que rechaza `Co-Authored-By: Claude`); spec reviewer + code quality reviewer; merge a `develop`.
+- Dispatched **implementer** para Task 1.1 (`docker-compose.yml` con Postgres, healthcheck, volumen, puerto 5432); reviewers; merge.
+- Dispatched **implementer** para Task 1.2 (FastAPI skeleton con endpoint `/health`, Dockerfile, `tests/conftest`, test de integración pasando); reviewers; merge.
+- Dispatched **implementer** para Task 1.3 (React + Vite + TypeScript + Tailwind v3 + dependencias de shadcn + componente `ThemeToggle`; servicio `web` añadido a compose); reviewers; merge.
+- Dispatched **implementer** para Task 1.4 (Alembic inicializado, `entrypoint.sh` ejecuta `alembic upgrade head` antes de uvicorn — sin migraciones aún, esas llegan en Task 2.1); reviewers; merge.
+
 ### Notas del día
 
+- Aprendí EVM hoy releyendo `docs/02-conceptos-evm.md` y `docs/07-evm-guia-lectura.md` que dejé preparados en la sesión día 0. Las cuatro métricas core (PV, EV, AC, BAC) ya las tengo internalizadas; los índices derivados (CPI, SPI, CV, SV, EAC, ETC, VAC) son aritmética sobre esas cuatro. La pieza no obvia que me costó ver al principio: **EV no es "lo gastado", es "el valor planificado de lo realmente completado"** — esa distinción es la columna vertebral del modelo.
+- El flujo subagent surfaceó **un hueco real en mi plan original**: en Task 1.2 el Dockerfile no copiaba `migrations/` ni `alembic.ini`, así que en Task 1.4 el implementer tuvo que extenderlo para que `alembic upgrade head` funcionara dentro del contenedor. Lección: cuando se planifica la imagen base del API, anticipar todos los assets que el `entrypoint` va a necesitar, no solo los del primer endpoint.
+- Stack versions quedaron más nuevas de lo esperado: **React 19** (default de `create-vite` actual) y **TypeScript 6**. Decidí no fijarlas a una versión vieja — son estables, y prefiero pelear con cosas nuevas que con cosas obsoletas. Tailwind sí lo fijé en **v3** (la v4 todavía cambia APIs y no quiero ese riesgo en una prueba de 5 días).
+- Gitflow estricto se mantuvo: 5 features completadas, cada una en su rama `feature/*`, mergeada con `--no-ff` a `develop`, rama borrada. Total 9 commits hoy (4 commits de implementación + 4 merges + 1 init). El hook `commit-msg` no se activó ni una sola vez para rechazar — significa que los implementers respetaron la convención sin necesidad de regaño.
+- `docker compose up` levanta los tres servicios (`db`, `api`, `web`) sanos. `/health` responde 200 desde el contenedor. El frontend muestra el `ThemeToggle` con light/dark funcionando. Base sólida para arrancar EVM el día 2.
+
 ### Commits del día
+
+```
+3608222 Merge feature/alembic-init into develop
+7269163 Configure alembic and run migrations on api startup
+7ee6ef1 Merge feature/frontend-skeleton into develop
+a2beb86 Bootstrap react frontend with tailwind and theme toggle
+a9ee005 Merge feature/backend-skeleton into develop
+581ad6e Bootstrap fastapi skeleton with health endpoint
+a4bbecc Merge feature/docker-compose-base into develop
+b96f6d6 Add docker compose base with postgres healthcheck
+28f9a0e Initialize repository with gitflow hygiene
+```
 
 ---
 
