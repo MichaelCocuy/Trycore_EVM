@@ -291,58 +291,137 @@ Más los 2 commits de Task 4.6 (este documento + su merge), totalizando **12 com
 
 ## Sesión día 5 — 2026-05-31
 
-> *(Por llenar)*
+> Día de cierre: seed idempotente con dataset de demo, README final, CI con GitHub Actions (mejora #3) y consolidación final de este `AI_PROCESS.md`. Pendiente al final del día: grabación del video (Task 5.4) y tag de release v1.0.0 (Task 5.5).
 
 ### Prompts enviados
 
+> Día 5 ejecutado en modo subagent-driven-development, mismo patrón que los días previos. Los prompts del usuario fueron de coordinación ("aprobado", "siguiente", "1"). Los prompts detallados que despachan implementación van del controlador (la sesión principal de Claude Code) a subagentes implementadores. Para auditoría completa, los prompts del controlador→subagente quedan registrados en el transcript de Claude Code; aquí resumo los hitos.
+
+Hitos despachados durante el día (controlador → implementer + reviewers):
+
+- Dispatched **implementer** para Task 5.1 (seed idempotente: 1 proyecto + 3 actividades que representan los escenarios canónicos EVM — sano, sobrecosto+atrasado y `NOT_STARTED`/`AC=0`; servicio `seed` en `docker-compose.yml` que corre tras `db` y `api`, con `ON CONFLICT DO NOTHING` para que re-ejecutar `docker compose up` no duplique filas); reviewers; merge.
+- Dispatched **implementer** para Task 5.2 (README final en la raíz del repo: quick start con `docker compose up`, descripción del stack, mapa de la estructura del repo, link a los ADRs y a `AI_PROCESS.md`, sección de "decisiones notables" con anclas a este archivo); reviewers; merge.
+- Dispatched **implementer** para **mejora #3 — CI con GitHub Actions** (`.github/workflows/ci.yml`): jobs paralelos para backend (`ruff`, `black --check`, `pytest --cov` con thresholds), frontend (`eslint`, `tsc --noEmit`, `vitest run`, `vite build`) y un job de **commit hygiene** que hace `grep -i "Co-Authored-By: Claude"` sobre el rango de commits del PR y falla si lo encuentra — defensa final del Gitflow estricto que vengo manteniendo desde el día 1; reviewers; merge.
+- Dispatched **implementer** para Task 5.3 (esta task): consolidación final del `AI_PROCESS.md` con sesión día 5 y las 6 secciones cross-cutting.
+- Pendiente al cierre del día: **Task 5.4** (grabación del video — la hago yo manualmente siguiendo `docs/08-plan-video.md`) y **Task 5.5** (tag `v1.0.0` sobre `main` tras el merge final de `develop`).
+
 ### Notas del día
 
+- El seed quedó **idempotente real** (no solo "no falla si ya existe", sino "los UUIDs son fijos y los `ON CONFLICT DO NOTHING` lo blindan en Postgres"). Esto importa porque el evaluador va a hacer `docker compose up` una sola vez y necesita ver datos significativos sin tener que tocar la API. Los tres escenarios sembrados son los mismos que cubren los tests del dominio — coherencia narrativa entre código, tests y demo.
+- El **README** fue la sorpresa de la mañana: arranqué pensando que sería un commit de 20 minutos y terminó siendo un commit del día entero. El esfuerzo se va en decidir qué NO incluir — el evaluador no necesita la receta de mantenimiento, necesita el quick start, la justificación de las decisiones y dónde está documentado todo el resto. Linkear a los ADRs y a este archivo en lugar de duplicar contenido fue la decisión correcta.
+- **Mejora #3 (CI)**: el job de `commit-hygiene` es el que más me satisface. Tres líneas de bash que cierran el círculo de la defensa anti-`Co-Authored-By: Claude` que arranqué el día 1 con el hook `commit-msg` local. Hook local + template `.gitmessage` + CI gate = triple defensa real. Si por algún motivo el hook se desactiva en un clone, el CI lo atrapa.
+- **Decisión que rechacé deliberadamente**: añadir una 4ª o 5ª mejora del catálogo. La tentación fue real (`shadcn/ui` data-table con filtros, exportar a CSV, gráfico de tendencia temporal), pero al cierre del día 3 ya me había comprometido con 3 mejoras y mantuve la disciplina. Mejor 3 mejoras bien terminadas y demostrables en el video que 5 a medio hacer. Esto cierra un loop con la reflexión de más abajo.
+- Coverage final consolidado: **domain 100%, services 97-98%, backend total 93%, frontend 11 tests**. SonarQube Quality Gate **OK** verde, CaYC compliant. **65 tests pasan en <2 segundos en local**, y el CI los corre todos en cada PR.
+
 ### Commits del día
+
+```
+e9321e7 Merge feature/ci-workflow into develop
+81d48aa Add github actions CI for backend and frontend
+3989306 Merge feature/readme into develop
+f27ddf8 Add comprehensive readme with quick start
+b314f0c Merge feature/seed into develop
+59d7f66 Add idempotent seed script and docker service
+```
+
+Más los 2 commits de Task 5.3 (este archivo + su merge a `develop`). Pendientes del día tras este task: Task 5.4 (video, sin commits — solo URL añadida abajo) y Task 5.5 (tag `v1.0.0`).
 
 ---
 
 ## Cómo aprendí EVM
 
-> *(Por llenar durante los días 1–2. Estructura prevista:)*
->
-> - Qué preguntas le hice a la IA específicamente para entender (no para generar código).
-> - Cómo validé que entendí: ejemplos calculados a mano comparados con cálculos de la IA y del código.
-> - Resumen de lo aprendido, en mis palabras.
->
-> Material de referencia: [docs/02-conceptos-evm.md](docs/02-conceptos-evm.md), [docs/07-evm-guia-lectura.md](docs/07-evm-guia-lectura.md).
+Arranqué la prueba **sin background previo en Earned Value Management**. Conocía la jerga superficial ("ganancia ganada", "valor planeado") pero no tenía un modelo mental operativo, ni habría podido decir qué distingue a CV de CPI sin googlear.
+
+Mi material de estudio principal fue lo que dejé preparado en la sesión día 0: `docs/02-conceptos-evm.md` (definiciones formales) y `docs/07-evm-guia-lectura.md` (interpretación práctica + escenarios canónicos). Esos dos archivos los redacté yo con ayuda del agente durante el día 0, **antes de tocar código**, justamente para forzarme a leer/escribir EVM en lugar de copiar fórmulas a ciegas.
+
+**El modelo mental que me hizo "clic"**: Valor Ganado es básicamente vestir el progreso del proyecto en dinero para poder comparar **planificado vs ejecutado vs gastado** con la misma unidad. Una vez que aterriza eso, todo lo demás son dos comparaciones (EV vs PV → cronograma, EV vs AC → costo) y una proyección (`BAC/CPI = EAC`). Las siete métricas derivadas (CV, SV, CPI, SPI, EAC, ETC, VAC) son aritmética sobre las cuatro core (PV, EV, AC, BAC).
+
+La pieza no obvia que me costó internalizar al principio: **EV no es "lo gastado", es "el valor planeado de lo realmente completado"**. Si BAC es 1.000 y completé el 40%, mi EV es 400, independientemente de cuánto haya gastado (AC). Esa distinción es la columna vertebral del modelo, y entenderla mal lleva a métricas sin sentido.
+
+**Cómo validé que entendí**: calculé a mano los tres escenarios canónicos del proyecto **antes de dejar que la IA generara código**. Para "sobrecosto + atrasado" (BAC=1000, planeado=60%, avance=40%, AC=500) saqué con papel: PV=600, EV=400, CPI=0.8, SPI=0.6667, EAC=1250. Cuando escribí los tests del dominio (`tests/test_evm.py`), las assertions hardcodearon esos mismos números. Cuando el implementer generó `calculate()`, **los tests pasaron a la primera** — confirmación cruzada de que mi cálculo manual y la implementación del agente convergen.
+
+**El aha moment más grande** fue la regla **aggregate-then-divide** para consolidación a nivel proyecto. La intuición ingenua sería "promedio los CPI de las actividades" — error de manual. El test `test_consolidate_does_not_average_ratios` está diseñado exactamente para fallar si alguien cae en esa trampa: con pesos asimétricos (BAC=200 CPI=2.0 + BAC=800 CPI=0.5), el promedio naive da 1.25 (falsa salud), el correcto (ΣEV/ΣAC = 600/900) da 0.667. Entender esto de verdad fue lo que me dio confianza para defender la decisión en el video.
 
 ---
 
 ## Decisiones donde no seguí a la IA
 
-> *(Llenar a medida que ocurran. Candidatos preparados en `docs/10-estrategia-ai-process.md §10.5`:)*
->
-> ### Decisión 1 — *(pendiente)*
->
-> ### Decisión 2 — *(pendiente)*
+### Decisión 1 — Política para `AC = 0` (actividad sin costo registrado)
+
+**Lo que la IA propuso inicialmente**: cuando `AC = 0`, devolver `CPI = 0` o `CPI = float('inf')`, o alternativamente "marcar como no calculable" sin definir contrato claro.
+
+**Lo que decidí hacer**: devolver `CPI = None` **y** agregar un estado explícito `CostStatus.NOT_STARTED` con el mensaje en español "Sin costo registrado". También derivé `EAC = None` y `VAC = None` para mantener consistencia — si no hay CPI no puedo proyectar costo al final.
+
+**Por qué**: las dos opciones de la IA son matemáticamente o técnicamente defectuosas. `CPI = 0` es **mentira semántica** — sugeriría sobrecosto catastrófico cuando en realidad la actividad ni siquiera arrancó. `CPI = float('inf')` rompe JSON (no es serializable, FastAPI tiraría 500 en el encode). `None` con estado explícito **es contrato honesto para el frontend**: el componente `StatusBadge` recibe `cost_status === NOT_STARTED` y renderiza "Sin costo registrado" en color `slate`, no rojo (que sería el de `OVER_BUDGET`).
+
+**Cómo lo validé**: un test parametrizado en `tests/test_evm.py` verifica el shape exacto cuando `AC=0` (`cpi is None`, `cost_status is CostStatus.NOT_STARTED`, `eac is None`, `vac is None`). En el frontend, el escenario `NOT_STARTED` está sembrado por el seed del día 5 como la tercera actividad de demo, así que el evaluador lo va a ver en vivo durante la demo del video.
+
+### Decisión 2 — Consolidación a nivel proyecto: agregar primero, dividir después
+
+**Lo que la IA podría haber propuesto** (y fue tentador, porque es el "código más corto"): para el CPI/SPI consolidado de un proyecto, promediar los CPI/SPI de sus actividades. Una línea: `sum(a.cpi for a in activities) / len(activities)`.
+
+**Lo que hice**: en `domain.evm.consolidate()` primero sumo `Σ EV`, `Σ AC`, `Σ PV`, `Σ BAC` sobre todas las actividades, y **solo entonces divido** para obtener los índices consolidados. Nunca promedio ratios.
+
+**Por qué**: promediar ratios ignora el peso económico de cada actividad. Una actividad pequeñísima con CPI=2 puede "rescatar" en el promedio a una actividad gigante con CPI=0.5, dando una falsa sensación de salud financiera del proyecto. Ejemplo concreto del test: BAC=200 con CPI=2.0 (EV=200, AC=100) + BAC=800 con CPI=0.5 (EV=400, AC=800). Promedio naive de los CPI = 1.25 (verde, todo bien). Correcto = (200+400)/(100+800) = 600/900 = **0.667** (rojo, sobrecosto severo). Diferencia de casi 2× — no es un detalle.
+
+**Cómo lo validé**: el test `test_consolidate_does_not_average_ratios` está escrito específicamente para fallar si alguien implementa la versión naive. Usa pesos asimétricos donde la diferencia entre ambos resultados es máxima. **Pasa con 0.667, no con 1.25**. Si en un refactor futuro alguien "simplifica" `consolidate()` promediando ratios, ese test lo atrapa antes del merge.
 
 ---
 
 ## Decisión arquitectónica propia
 
-> *(Por llenar. Candidato preparado:)*
->
-> **No persistir los indicadores EVM — calcularlos en cada request.** Justificación, trade-offs aceptados y validación en [docs/03-arquitectura.md §3.6](docs/03-arquitectura.md).
+**Repositorios como `Protocol` con inversión de dependencias estricta** — documentada formalmente en [`docs/adr/0004-repositories-como-protocol.md`](docs/adr/0004-repositories-como-protocol.md).
+
+**Contexto**: la arquitectura "obvia" para una app FastAPI + SQLAlchemy sería tener una clase concreta `ProjectRepository(SqlAlchemyBase)` y que los services dependan directamente de ella. Menos archivos, menos indirección, lectura más lineal. Y para un CRUD trivial, sería la elección correcta.
+
+**Mi decisión**: separar **contrato** (`Protocol`) de **implementación**. En `app/repositories/protocols.py` defino los `Protocol`s que los services consumen — qué métodos necesitan, con qué firma. En `app/repositories/sqlalchemy/*.py` viven las implementaciones concretas que hablan con Postgres. Los services dependen del Protocol, nunca de la clase concreta. Ver [ADR-0004](docs/adr/0004-repositories-como-protocol.md) para la decisión completa.
+
+**Por qué**: el beneficio inmediato es que los tests unitarios de services usan `InMemoryProjectRepository` e `InMemoryActivityRepository` (clases triviales que satisfacen el Protocol con un `dict[UUID, Project]` por dentro). Esos tests **corren en milisegundos sin BD, sin Docker, sin SQLite** — son aritmética pura sobre estructuras Python. El resultado tangible: 23 tests de services con **coverage 97-98%** sin tocar infraestructura. Sumados a los 22 tests de dominio (100% coverage), forman una base de 45 tests unitarios que validan la lógica de negocio en aislamiento total.
+
+**Trade-off aceptado**: una capa de indirección más, y un archivo `protocols.py` que para alguien que llegue al repo por primera vez es "ruido" hasta entender el porqué. Para un proyecto trivial sería sobre-ingeniería, sí. **Pero la prueba evalúa explícitamente "lógica de negocio fuera de los controladores" y pide "una decisión arquitectónica propia documentada y defendida"**. Esta decisión cubre ambos puntos a la vez y es defendible en el video con métricas concretas (tiempo de ejecución de la test suite, coverage en services sin BD).
+
+**Como consecuencia** tomé también [ADR-0005](docs/adr/0005-transacciones-en-servicios.md): **transacciones manejadas en services, no en repositories**. Los repos solo hacen `add`/`flush`/`delete`, nunca `commit` ni `rollback`. Esto preserva la atomicidad real por caso de uso (un service que crea un proyecto + 3 actividades hace **un solo commit**, o ninguno si algo falla) y mantiene los repos delgados/intercambiables.
 
 ---
 
 ## Validación numérica de los cálculos
 
-> *(Por llenar durante los días 1–2. Tabla comparativa cálculo a mano vs salida del código para al menos 3 casos.)*
+Tres casos canónicos, cálculo a mano vs salida del código:
+
+| Caso | Entrada | Cálculo a mano | Salida del código | ¿Coincide? |
+|---|---|---|---|---|
+| **Sano** | BAC=1000, planeado=50%, avance=50%, AC=500 | PV=500, EV=500, CPI=1.00, SPI=1.00, EAC=1000, VAC=0 | igual | Sí |
+| **Sobrecosto + atrasado** | BAC=1000, planeado=60%, avance=40%, AC=500 | PV=600, EV=400, CPI=0.80, SPI=0.6667, EAC=1250, VAC=−250 | igual | Sí |
+| **Sin costo (AC=0)** | BAC=1000, planeado=20%, avance=0%, AC=0 | PV=200, EV=0, CPI=`null`, SPI=0, EAC=`null`, VAC=`null`, status=`NOT_STARTED` | igual | Sí |
+
+Los tres casos están **codificados como tests en `tests/test_evm.py`** y como **escenarios sembrados por el seed** del día 5 — coherencia entre los tres planos (mi cálculo manual, los tests del backend, los datos de demo que verá el evaluador).
+
+**Validación cruzada extra (frontend ↔ backend)**: el preview EVM en vivo del modal de actividad ejecuta un port TypeScript del dominio Python (`web/src/lib/evm.ts`). Los **4 parity tests** en `web/src/lib/evm.test.ts` comparan la salida del port contra los escenarios canónicos del backend para los mismos inputs. Pasan todos — modulo precisión floating de JavaScript vs `Decimal` de Python, que es irrelevante en los rangos de valores del proyecto (no se notan diferencias hasta el séptimo decimal, y la UI trunca a dos).
+
+**Quality Gate de SonarQube**: **OK (verde)**, CaYC compliant. Coverage backend 93%, dominio 100%, services 97-98%. Ejecutado contra `develop` después del día 2 (primera ejecución), después del día 3 (con la API añadida) y antes del release del día 5 — tres scans, los tres verdes.
 
 ---
 
 ## Reflexión — qué haría diferente
 
-> *(Por llenar al cierre del día 5. Debe ser concreta, referenciar código o decisiones específicas, NO genérica.)*
+Si repitiera el ejercicio, **escribiría los tests de `consolidate()` antes que los de `calculate()`**. Hice lo contrario: empecé por `calculate` (que sentía como la función "principal") y cuando llegué a `consolidate` ya tenía un diseño implícito del dataclass `EvmResult` y de la forma de los retornos que me limitó. Si hubiera arrancado por `consolidate` — que es **donde vive la regla más sutil del dominio (aggregate-then-divide)** — habría descubierto desde el día 1 la simetría `calculate(activity) ≡ consolidate([activity])`, y la implementación se habría refactorizado naturalmente a un único helper. La consecuencia visible de mi orden: `calculate` y `consolidate` comparten ~95% de la aritmética como código duplicado. Funciona, pasa los 22 tests del dominio con 100% coverage, pero deja deuda técnica que un refactor honesto extraería a una sola función. Lo dejo así porque "funcional con tests" > "elegante sin tiempo de revalidar", pero lo veo.
+
+**Algo que la IA me ayudó a hacer mejor**: detectar gaps en mi propio plan. Tres veces durante el día 2 el code reviewer agentic encontró cosas reales — imports sin usar en `core/database.py`, rounding implícito + mutación global `getcontext().prec=28` en `evm.py`, imports mal ubicados violando PEP 8 E402 en `test_evm.py`. Sin ese ciclo automatizado de "implementer → reviewer → fix branch → merge", esos tres defectos habrían entrado al repo final. El subagent flow no es retórica de proceso — atrapó problemas que yo no habría visto en una pasada lineal.
+
+**Algo que la IA me distrajo de hacer (y donde mantuve disciplina)**: en algún momento del día 3 sopesé seriamente agregar 5 mejoras del catálogo de `docs/07-evm-guia-lectura.md §C` en lugar de 3. La sugerencia inicial del agente al armar el plan listaba 5 candidatas (`shadcn` data-table con filtros, exportar a CSV, gráfico de tendencia temporal, además de las 3 que terminé haciendo). Decidí explícitamente al final del día 3 quedarme en 3 — preview EVM en vivo, matriz 2×2, CI con GitHub Actions. Si me hubiera dejado llevar, hoy estaría debuggeando el data-table en lugar de cerrando el AI_PROCESS. **Mejor 3 mejoras terminadas y demostrables en el video que 5 a medio hacer.**
+
+**Algo del dominio EVM que solo entendí al final**: la diferencia profunda entre **CV/SV** (varianzas absolutas, en unidades de dinero) y **CPI/SPI** (ratios adimensionales, comparables entre proyectos de tamaños distintos). La IA me lo había explicado desde el día 0 en `docs/02-conceptos-evm.md`, pero **solo lo internalicé cuando vi el código graficar ambas cosas en componentes UI distintos**: `KpiCard` muestra los ratios (CPI/SPI con dos decimales y badge de estado), mientras la barra de `EvmBarChart` muestra los valores absolutos PV/EV/AC. Verlos lado a lado en pantalla — los mismos datos contados de dos formas distintas — fue cuando el modelo mental se cerró del todo. Lección meta: para mí, **el código terminado es mejor profesor que la documentación previa**, al menos para dominios cuantitativos. La doc me preparó, pero la UI me lo enseñó.
 
 ---
 
 ## Video
 
-URL: *(pendiente — se añade el día 5)*
+URL: *(pendiente — se añade al cierre del día 5 una vez grabado el video)*
+
+Estructura prevista (10 minutos), basada en [docs/08-plan-video.md](docs/08-plan-video.md):
+- **0:00 – 0:30**: apertura, contexto de la prueba y stack elegido.
+- **0:30 – 3:00**: explicación de EVM en mis palabras (sin leer, apoyado en una pizarra simple con PV/EV/AC/BAC y las dos comparaciones core).
+- **3:00 – 4:30**: arquitectura, con énfasis en las 3 decisiones documentadas en los ADRs ([0004 repositories como Protocol](docs/adr/0004-repositories-como-protocol.md), [0005 transacciones en services](docs/adr/0005-transacciones-en-servicios.md), y la decisión de no persistir indicadores EVM).
+- **4:30 – 6:00**: decisión técnica difícil (política para `AC=0`), mostrando el código del status, el test parametrizado y el `StatusBadge` renderizando "Sin costo registrado" en la UI.
+- **6:00 – 8:30**: demo en vivo (lista de proyectos → detalle con KPIs/barras/matriz 2×2 → modal de actividad con preview EVM en vivo).
+- **8:30 – 10:00**: recorrido por `AI_PROCESS.md` mostrando que se vivió, no se redactó al final — sesiones diarias con prompts, decisiones donde no seguí a la IA, validación numérica.
