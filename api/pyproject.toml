@@ -52,7 +52,18 @@ asyncio_mode = "auto"
 
 [tool.coverage.run]
 branch = true
+relative_files = true
 omit = ["app/main.py", "app/core/database.py", "migrations/*", "tests/*"]
+
+# Path mapping so coverage.xml uses repo-relative paths (api/app/...) instead of
+# absolute container paths (/app/app/...). SonarQube matches these against
+# sonar.sources=api/app to attribute coverage to the right files.
+[tool.coverage.paths]
+source = [
+    "api/app",
+    "/app/app",
+    "app",
+]
 
 [tool.mypy]
 python_version = "3.12"
