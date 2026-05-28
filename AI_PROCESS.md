@@ -203,13 +203,44 @@ Total: **22 commits en 11 ramas feature** (data-model, database-unused-imports, 
 
 ## Sesión día 3 — 2026-05-29
 
-> *(Por llenar)*
+> Día de la capa API REST: dependency wiring + exception handlers, router de proyectos, router de actividades con EVM por actividad embebido en cada response, y polish final del OpenAPI con `/api-docs` listo para el evaluador.
 
 ### Prompts enviados
 
+> Día 3 ejecutado en modo subagent-driven-development, mismo patrón que días 1 y 2. Los prompts del usuario fueron de coordinación ("aprobado", "siguiente", "1"). Los prompts detallados que despachan implementación van del controlador (la sesión principal de Claude Code) a subagentes implementadores. Para auditoría completa, los prompts del controlador→subagente quedan registrados en el transcript de Claude Code; aquí resumo los hitos.
+
+Hitos despachados durante el día (controlador → implementer + reviewers):
+
+- Dispatched **implementer** para Task 3.1 (`core/dependencies.py` con `get_db`, `get_project_service`, `get_activity_service` y `core/exceptions.py` con `NotFoundError` mapeado a HTTP 404 vía `install_exception_handlers`; wired en `main.py`); reviewers; merge.
+- Dispatched **implementer** para Task 3.2 (router `/api/v1/projects` con POST/GET/PATCH/DELETE; 4 tests de integración con `TestClient` + SQLite en memoria usando `StaticPool` + `check_same_thread=False` — hueco del plan que tuve que resolver porque FastAPI `TestClient` corre los handlers en un thread distinto al de la fixture); reviewers; merge.
+- Dispatched **implementer** para Task 3.3 (routers `/api/v1/projects/{id}/activities` POST/GET y `/api/v1/activities/{id}` PATCH/DELETE; 3 tests de integración; cada response embebe el EVM por actividad calculado por `domain.calculate()`); reviewers; merge.
+- Dispatched **implementer** para Task 3.4 (polish del OpenAPI: title/description/version/contact + verificación de que `/api-docs` y `/openapi.json` sirven; este commit cierra el día 3).
+
 ### Notas del día
 
+- API surface completa: **9 endpoints** (4 de proyectos + 4 de actividades + `/health`). Todos accesibles desde el Swagger en `/api-docs` con metadata enriquecida (title, description, version 1.0.0, contact). El evaluador puede explorar la API en el navegador sin necesidad de Postman.
+- **54 tests pasando en <1 segundo**. Coverage total 93%, domain 100%, services 97-98%. La inversión en repos `Protocol` + fakes en memoria del día 2 sigue rindiendo: los tests de servicios no tocan la DB, y los 7 tests de integración nuevos (4 projects + 3 activities) usan SQLite en memoria que arranca en milisegundos.
+- **Hueco real del plan detectado en Task 3.2**: `TestClient` de FastAPI ejecuta cada request en un thread distinto al de la fixture. SQLite con la configuración por defecto rechaza eso (`check_same_thread=True`) y además cada conexión nueva sería una DB distinta en memoria. La solución (`poolclass=StaticPool` + `connect_args={"check_same_thread": False}`) quedó documentada en el reporte del code reviewer de Task 3.2 — exactamente la clase de fricción que el subagent flow está diseñado para hacer visible.
+- **Decisión de mejoras para superar lo esperado de la prueba** (catálogo en `docs/07-evm-guia-lectura.md §C`): voy con **3 mejoras** durante el día 4:
+  1. **Preview EVM en vivo en el modal de actividad** — porto la matemática del dominio a TypeScript y la ejecuto en el cliente mientras el usuario llena el formulario, mostrando los indicadores antes de guardar. Demuestra que las reglas de dominio son estables y portables.
+  2. **Matriz 2×2 CPI vs SPI** — visualización adicional que ubica cada actividad en uno de los 4 cuadrantes de salud (eficiente+adelantado, eficiente+atrasado, sobrecosto+adelantado, sobrecosto+atrasado). Punto de conversación fuerte para el video.
+  3. **CI con GitHub Actions** — workflow corriendo ruff, pytest, eslint y vitest en cada PR. Evidencia de madurez ingenieril.
+
+  Las mejoras 1 y 2 se integran dentro de Tasks 4.4 y 4.5; la 3 será un archivo nuevo `.github/workflows/ci.yml` añadido durante el cleanup del día 4 o en el día 5.
+- OpenAPI publica title "Trycore EVM API", version "1.0.0", contact correcto. `/api-docs` (Swagger UI) y `/openapi.json` ambos devuelven 200 al final del día — Swagger listo para que el evaluador navegue la API durante la demo.
+
 ### Commits del día
+
+```
+d788196 Merge feature/api-core into develop
+1f49553 Add dependency wiring and exception handlers
+b1d9f58 Merge feature/projects-api into develop
+a640e28 Add projects api routes with integration tests
+9a1db75 Merge feature/activities-api into develop
+16cb7ad Add activities api routes with per-activity evm
+```
+
+Más los 2 commits de Task 3.4 (polish del OpenAPI + este merge), totalizando **8 commits en 4 ramas feature** durante el día 3.
 
 ---
 
