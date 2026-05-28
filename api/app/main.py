@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from app.core.exceptions import install_exception_handlers
+
 app = FastAPI(
     title="Trycore EVM API",
     description="API for managing projects and activities with Earned Value Management indicators.",
@@ -8,6 +10,8 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
 )
+
+install_exception_handlers(app)
 
 
 @app.get("/health", tags=["health"])
