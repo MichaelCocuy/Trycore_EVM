@@ -20,6 +20,7 @@ Inputs must be non-negative; validation is the caller's responsibility (the
 API surface validates via Pydantic at the boundary).
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -47,6 +48,14 @@ class EvmResult:
     vac: Decimal | None
     cost_status: CostStatus
     schedule_status: ScheduleStatus
+
+
+@dataclass(frozen=True)
+class ActivityInputs:
+    bac: Decimal
+    planned_percent: Decimal
+    actual_percent: Decimal
+    actual_cost: Decimal
 
 
 def _money(value: Decimal) -> Decimal:
@@ -94,6 +103,55 @@ def calculate(
     else:
         eac = _money(bac / cpi)
         vac = _money(bac - eac)
+
+    return EvmResult(
+        pv=pv,
+        ev=ev,
+        cv=cv,
+        sv=sv,
+        cpi=cpi,
+        spi=spi,
+        eac=eac,
+        vac=vac,
+        cost_status=classify_cost(cpi),
+        schedule_status=classify_schedule(spi),
+    )
+
+
+def consolidate(activities: Iterable[ActivityInputs]) -> EvmResult:
+    """Aggregate EVM across activities then derive ratios.
+
+    Sums PV, EV, AC, BAC across the input activities and computes consolidated
+    indicators from the totals. Never averages per-activity ratios — that would
+    ignore weighting.
+    """
+    total_bac = ZERO
+    total_pv = ZERO
+    total_ev = ZERO
+    total_ac = ZERO
+
+    for activity in activities:
+        total_bac += activity.bac
+        total_pv += activity.planned_percent * activity.bac
+        total_ev += activity.actual_percent * activity.bac
+        total_ac += activity.actual_cost
+
+    pv = _money(total_pv)
+    ev = _money(total_ev)
+    cv = _money(ev - total_ac)
+    sv = _money(ev - pv)
+
+    cpi = _safe_divide(ev, total_ac)
+    spi = _safe_divide(ev, pv)
+
+    eac: Decimal | None
+    vac: Decimal | None
+    if cpi is None or cpi == ZERO:
+        eac = None
+        vac = None
+    else:
+        eac = _money(total_bac / cpi)
+        vac = _money(total_bac - eac)
 
     return EvmResult(
         pv=pv,
