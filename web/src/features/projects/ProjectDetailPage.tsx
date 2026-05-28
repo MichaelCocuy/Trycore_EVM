@@ -7,6 +7,7 @@ import { EvmHealthMatrix } from "@/components/EvmHealthMatrix";
 import { KpiCard } from "@/components/KpiCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { ActivityFormDialog } from "@/features/activities/ActivityFormDialog";
 import { ActivityTable } from "@/features/activities/ActivityTable";
 import { useActivities, useProject } from "@/hooks/useActivities";
 import { formatIndex, formatMoney } from "@/lib/format";
@@ -16,7 +17,6 @@ export function ProjectDetailPage() {
   const projectQuery = useProject(projectId);
   const activitiesQuery = useActivities(projectId);
   const [addOpen, setAddOpen] = useState(false);
-  void addOpen;
 
   if (projectQuery.isLoading || activitiesQuery.isLoading) {
     return <p className="text-slate-500">Cargando…</p>;
@@ -59,7 +59,11 @@ export function ProjectDetailPage() {
           <ActivityTable activities={activities} projectId={projectId} />
         </>
       )}
-      {/* ActivityFormDialog is mounted in Task 4.5 */}
+      <ActivityFormDialog
+        projectId={projectId}
+        open={addOpen}
+        onOpenChange={setAddOpen}
+      />
     </div>
   );
 }
