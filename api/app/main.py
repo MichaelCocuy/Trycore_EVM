@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.api.v1.projects import router as projects_router
 from app.core.exceptions import install_exception_handlers
 
 app = FastAPI(
@@ -12,6 +13,7 @@ app = FastAPI(
 )
 
 install_exception_handlers(app)
+app.include_router(projects_router)
 
 
 @app.get("/health", tags=["health"])
