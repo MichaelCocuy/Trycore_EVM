@@ -15,5 +15,20 @@ services:
     ports:
       - "5432:5432"
 
+  api:
+    build:
+      context: ./api
+    environment:
+      DATABASE_URL: postgresql+psycopg://evm:evm@db:5432/evm
+      APP_ENV: docker
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api/app:/app/app
+    command: ["/app/entrypoint.sh"]
+
 volumes:
   db_data:
