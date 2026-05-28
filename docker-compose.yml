@@ -43,5 +43,32 @@ services:
     depends_on:
       - api
 
+  sonarqube:
+    image: sonarqube:lts-community
+    profiles: ["quality"]
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+    ports:
+      - "9000:9000"
+
+  sonar-scanner:
+    image: sonarsource/sonar-scanner-cli:latest
+    profiles: ["quality"]
+    depends_on:
+      - sonarqube
+    volumes:
+      - ./:/usr/src
+    environment:
+      SONAR_HOST_URL: http://sonarqube:9000
+      SONAR_TOKEN: ${SONAR_TOKEN:-squ_dev_token_replace_me}
+    working_dir: /usr/src
+
 volumes:
   db_data:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:
