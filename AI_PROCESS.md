@@ -246,13 +246,46 @@ Más los 2 commits de Task 3.4 (polish del OpenAPI + este merge), totalizando **
 
 ## Sesión día 4 — 2026-05-30
 
-> *(Por llenar)*
+> Día del frontend completo: cliente API tipado, layout + routing, lista de proyectos con modal de creación, dashboard de detalle con KPI cards + barra PV/EV/AC + **matriz 2×2 CPI/SPI (mejora #1)**, y modal CRUD de actividades con **preview EVM en vivo (mejora #2)** que ejecuta un port TypeScript del dominio Python contra parity tests.
 
 ### Prompts enviados
 
+> Día 4 ejecutado en modo subagent-driven-development, mismo patrón que días 1–3. Los prompts del usuario fueron de coordinación ("aprobado", "siguiente", "1"). Los prompts detallados que despachan implementación van del controlador (la sesión principal de Claude Code) a subagentes implementadores. Para auditoría completa, los prompts del controlador→subagente quedan registrados en el transcript de Claude Code; aquí resumo los hitos.
+
+Hitos despachados durante el día (controlador → implementer + reviewers):
+
+- Dispatched **implementer** para Task 4.1 (cliente API tipado en `web/src/lib/api.ts` con tipos compartidos `Project`/`Activity`/`Evm`, helpers de formato para moneda/porcentaje/ratios; setup de vitest con jsdom; 6 unit tests de los formatters); reviewers; merge.
+- Dispatched **implementer** para Task 4.2 (AppShell con header + theme toggle, Router con rutas `/` y `/projects/:id`, `QueryClientProvider` con defaults razonables, `Toaster` global); reviewers; merge.
+- Dispatched **implementer** para Task 4.3 (página `/projects`: cards responsive con resumen EVM, empty state, modal de creación con validación Zod; `shadcn add button card dialog input label textarea` ejecutado durante esta task); reviewers; merge.
+- Dispatched **implementer** para Task 4.4 (página `/projects/:id`: KPI cards con CPI/SPI/CV/SV/EAC/VAC + estado de costo/cronograma, `EvmBarChart` (recharts) con barras PV/EV/AC, **`EvmHealthMatrix` 2×2 CPI vs SPI — mejora #1**, badges de estado por actividad, tabla de actividades con acciones edit/delete; `shadcn add badge`); reviewers; merge.
+- Dispatched **implementer** para Task 4.5 (`ActivityFormDialog` con validación Zod y **preview EVM en vivo dentro del modal — mejora #2**; port TypeScript del dominio Python en `web/src/lib/evm.ts` con 4 parity tests contra los escenarios canónicos del backend); reviewers; merge.
+- Dispatched **implementer** para Task 4.6 (esta task: smoke test del stack en Docker + verificación de los 65 tests + documentación día 4).
+
 ### Notas del día
 
+- **Frontend completo**: lista de proyectos con cards responsive, detalle con KPI cards + barra PV/EV/AC + matriz 2×2 CPI/SPI + tabla de actividades, modal CRUD con preview EVM en vivo. La experiencia se siente fluida porque React Query absorbe la latencia de las mutaciones con invalidación selectiva, y los toasts dan feedback inmediato.
+- **Mejora #1 implementada**: matriz 2×2 (`EvmHealthMatrix`) que ubica cada actividad en uno de los 4 cuadrantes de salud — eficiente+adelantado, eficiente+atrasado, sobrecosto+adelantado, sobrecosto+atrasado. Es un gancho visual fuerte para el video porque comunica el estado del portafolio de un vistazo sin necesidad de leer índices.
+- **Mejora #2 implementada**: preview EVM en vivo dentro del modal de actividad. El cálculo lo hago en cliente con un port TypeScript del dominio Python (`web/src/lib/evm.ts`); los **4 parity tests** comparan la salida del port contra los escenarios canónicos del backend (incluyendo bordes AC=0 y AC>BAC) y demuestran que la lógica es idéntica. Esto valida la decisión arquitectónica de tener un dominio EVM puro y portable.
+- **Total tests: 54 backend + 11 frontend = 65 tests, todos pasando**. Coverage backend se mantiene en 93%, dominio 100%. Los tests del frontend son rápidos (1.17s para los 11) — vitest + jsdom funciona muy bien para este alcance.
+- **Pendiente para día 5**: seed automático con dataset de demo, README final, AI_PROCESS final (secciones "Cómo aprendí EVM", "Decisiones donde no seguí a la IA", "Decisión arquitectónica propia", "Validación numérica", "Reflexión"), grabación del video, release v1.0.0. La mejora #3 (CI con GitHub Actions) la añado como parte del cierre del día 5.
+- **shadcn/ui CLI funcionó bien en este entorno** — agregué `button`, `card`, `dialog`, `input`, `label`, `textarea`, `badge` según hizo falta, sin sorpresas con paths ni con la configuración de Tailwind v3. Mantengo la disciplina de añadir solo los componentes que necesito, no el set completo, para mantener el bundle ligero.
+
 ### Commits del día
+
+```
+83e9726 Merge feature/web-api-client into develop
+018b04a Add typed api client format helpers and vitest setup
+8f5cef3 Merge feature/web-layout into develop
+a2bc8b6 Add app shell layout router and react query providers
+b17042b Merge feature/web-project-list into develop
+2621085 Add project list page with create dialog and empty state
+6b7f936 Merge feature/web-project-detail into develop
+ae63bd1 Add project detail dashboard with kpi chart matrix and table
+9ee5890 Merge feature/web-activity-modal into develop
+c598bc4 Add activity modal with zod validation and live evm preview
+```
+
+Más los 2 commits de Task 4.6 (este documento + su merge), totalizando **12 commits en 6 ramas feature** durante el día 4.
 
 ---
 
