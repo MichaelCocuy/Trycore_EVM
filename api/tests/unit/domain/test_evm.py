@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.domain.evm import EvmResult, calculate
+from app.domain.evm import ActivityInputs, EvmResult, calculate, consolidate
 from app.domain.status import CostStatus, ScheduleStatus
 
 
@@ -108,9 +108,6 @@ def test_calculate_actual_percent_one_with_ac_positive():
     assert result.cpi == D("1.25")
     assert result.eac == D(800)
     assert result.cost_status is CostStatus.UNDER_BUDGET
-
-
-from app.domain.evm import ActivityInputs, consolidate
 
 
 def test_consolidate_empty_yields_zeros_and_no_activities_status():
