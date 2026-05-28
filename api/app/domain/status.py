@@ -48,7 +48,11 @@ def classify_schedule(spi: Decimal | None) -> ScheduleStatus:
     if spi is None:
         return ScheduleStatus.NOT_PLANNED
     if spi >= ON_TARGET_UPPER:
-        return ScheduleStatus.AHEAD_OF_SCHEDULE if spi > ON_TARGET_UPPER else ScheduleStatus.ON_SCHEDULE
+        return (
+            ScheduleStatus.AHEAD_OF_SCHEDULE
+            if spi > ON_TARGET_UPPER
+            else ScheduleStatus.ON_SCHEDULE
+        )
     if spi >= ATTENTION_LOWER:
         return ScheduleStatus.ON_SCHEDULE
     return ScheduleStatus.BEHIND_SCHEDULE

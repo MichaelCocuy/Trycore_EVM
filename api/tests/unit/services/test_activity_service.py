@@ -22,9 +22,7 @@ def _seed_project(project_repo: InMemoryProjectRepository) -> Project:
     return project
 
 
-def _seed_activity(
-    activity_repo: InMemoryActivityRepository, project_id, **overrides
-) -> Activity:
+def _seed_activity(activity_repo: InMemoryActivityRepository, project_id, **overrides) -> Activity:
     activity = Activity(
         project_id=project_id,
         name=overrides.get("name", "A"),

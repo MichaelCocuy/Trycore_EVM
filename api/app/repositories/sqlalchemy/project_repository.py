@@ -22,7 +22,9 @@ class SqlAlchemyProjectRepository:
         return self._session.scalar(stmt)
 
     def list_all(self) -> list[Project]:
-        return list(self._session.scalars(select(Project).order_by(Project.created_at.desc())).all())
+        return list(
+            self._session.scalars(select(Project).order_by(Project.created_at.desc())).all()
+        )
 
     def save(self, project: Project) -> Project:
         self._session.add(project)

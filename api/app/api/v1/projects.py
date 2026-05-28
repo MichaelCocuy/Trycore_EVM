@@ -24,8 +24,14 @@ def _build_evm_for_project(project) -> EvmSchema:
     ]
     result = consolidate(inputs)
     return EvmSchema(
-        pv=result.pv, ev=result.ev, cv=result.cv, sv=result.sv,
-        cpi=result.cpi, spi=result.spi, eac=result.eac, vac=result.vac,
+        pv=result.pv,
+        ev=result.ev,
+        cv=result.cv,
+        sv=result.sv,
+        cpi=result.cpi,
+        spi=result.spi,
+        eac=result.eac,
+        vac=result.vac,
         cost_status=result.cost_status,
         cost_message=cost_message(result.cost_status),
         schedule_status=result.schedule_status,
@@ -45,7 +51,9 @@ def _project_to_detail(project, evm: EvmSchema) -> ProjectDetail:
     )
 
 
-@router.post("", response_model=ProjectSummary, status_code=status.HTTP_201_CREATED, summary="Create project")
+@router.post(
+    "", response_model=ProjectSummary, status_code=status.HTTP_201_CREATED, summary="Create project"
+)
 def create_project(payload: ProjectCreate, service: ProjectService = Depends(get_project_service)):
     return service.create(payload)
 
@@ -55,7 +63,9 @@ def list_projects(service: ProjectService = Depends(get_project_service)):
     return service.list_all()
 
 
-@router.get("/{project_id}", response_model=ProjectDetail, summary="Get project with consolidated EVM")
+@router.get(
+    "/{project_id}", response_model=ProjectDetail, summary="Get project with consolidated EVM"
+)
 def get_project(project_id: UUID, service: ProjectService = Depends(get_project_service)):
     project = service.get(project_id)
     return _project_to_detail(project, _build_evm_for_project(project))
@@ -73,4 +83,3 @@ def update_project(
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete project")
 def delete_project(project_id: UUID, service: ProjectService = Depends(get_project_service)):
     service.delete(project_id)
-    return None

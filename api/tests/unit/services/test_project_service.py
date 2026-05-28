@@ -12,7 +12,7 @@ from tests.unit.services.fakes import FakeSession, InMemoryProjectRepository
 def _seed_project(repo: InMemoryProjectRepository, **overrides) -> Project:
     project = Project(
         name=overrides.get("name", "Seed"),
-        description=overrides.get("description", None),
+        description=overrides.get("description"),
     )
     project.id = overrides.get("id", uuid4())
     repo.save(project)
@@ -67,9 +67,7 @@ def test_update_project_changes_fields_and_commits():
     seeded = _seed_project(repo, name="Old", description="Old desc")
     service = ProjectService(repo=repo, session=session)
 
-    updated = service.update(
-        seeded.id, ProjectUpdate(name="New", description="New desc")
-    )
+    updated = service.update(seeded.id, ProjectUpdate(name="New", description="New desc"))
 
     assert updated.name == "New"
     assert updated.description == "New desc"

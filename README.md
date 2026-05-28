@@ -56,7 +56,7 @@ cd web && npm test
 ```
 
 Test totals (as of release):
-- Backend: 54 tests (46 unit + 8 integration), domain 100% / services 97-98% / total 87% coverage
+- Backend: 64 tests (46 unit + 18 integration), domain 100% / services 97-98% / total 98% coverage
 - Frontend: 11 tests (format helpers + StatusBadge + 4 EVM parity tests proving the TS port matches the Python domain)
 
 ## SonarQube (on demand)
@@ -81,7 +81,7 @@ docker compose --profile quality run --rm sonar-scanner
 Open http://localhost:9000 (admin/admin on first login — change the password when prompted).
 
 The Quality Gate target for this project: Coverage ≥ 80%, Bugs = 0, Vulnerabilities = 0,
-Code Smells < 10, Maintainability A. At v1.0.0 the gate is **OK (green)**.
+Code Smells < 10, Maintainability A. At v1.0.1 the gate is **OK (green)**.
 
 ## Repository layout
 

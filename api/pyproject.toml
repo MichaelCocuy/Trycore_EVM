@@ -1,6 +1,6 @@
 [project]
 name = "trycore-evm-api"
-version = "1.0.0"
+version = "1.0.1"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi==0.115.6",
@@ -34,6 +34,12 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "B", "UP", "C4", "SIM", "PL", "RUF"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/api/v1/*.py" = ["B008"]
+"app/core/dependencies.py" = ["B008"]
+"tests/**" = ["PLR2004", "S101", "PT006", "PT007", "N802", "PLR0913", "C408", "SIM910"]
+"scripts/**" = ["T201"]
 
 [tool.black]
 line-length = 100

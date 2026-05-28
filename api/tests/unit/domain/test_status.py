@@ -18,7 +18,7 @@ from app.domain.status import (
         (None, CostStatus.NOT_STARTED),
         (Decimal("1.10"), CostStatus.UNDER_BUDGET),
         (Decimal("1.00"), CostStatus.ON_BUDGET),
-        (Decimal("0.95"), CostStatus.ON_BUDGET),     # within tolerance band
+        (Decimal("0.95"), CostStatus.ON_BUDGET),  # within tolerance band
         (Decimal("0.85"), CostStatus.OVER_BUDGET),
         (Decimal("0.00"), CostStatus.OVER_BUDGET),
     ],

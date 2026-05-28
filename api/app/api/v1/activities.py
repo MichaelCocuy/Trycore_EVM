@@ -19,8 +19,14 @@ def _activity_to_response(activity: Activity) -> ActivityResponse:
         actual_cost=activity.actual_cost,
     )
     evm = EvmSchema(
-        pv=result.pv, ev=result.ev, cv=result.cv, sv=result.sv,
-        cpi=result.cpi, spi=result.spi, eac=result.eac, vac=result.vac,
+        pv=result.pv,
+        ev=result.ev,
+        cv=result.cv,
+        sv=result.sv,
+        cpi=result.cpi,
+        spi=result.spi,
+        eac=result.eac,
+        vac=result.vac,
         cost_status=result.cost_status,
         cost_message=cost_message(result.cost_status),
         schedule_status=result.schedule_status,
@@ -87,4 +93,3 @@ def update_activity(
 )
 def delete_activity(activity_id: UUID, service: ActivityService = Depends(get_activity_service)):
     service.delete(activity_id)
-    return None
